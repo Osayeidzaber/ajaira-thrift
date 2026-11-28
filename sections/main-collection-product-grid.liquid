@@ -217,6 +217,8 @@
               id="product-grid"
               data-id="{{ section.id }}"
               data-sold-out-last="{{ section.settings.sold_out_last }}"
+              data-step="{{ section.settings.products_per_page }}"
+              data-load-more="{{ 'vz_facets.load_more' | t | escape }}"
               class="
                 grid product-grid grid--{{ section.settings.columns_mobile }}-col-tablet-down
                 grid--{{ section.settings.columns_desktop }}-col-desktop
@@ -346,17 +348,52 @@
     // On page 1, show the whole collection as one list with every sold-out
     // piece at the very end (the page split would otherwise keep sold-out
     // items in the middle of the collection).
+    // The merged list is shown a page-size at a time with a "Load more" button,
+    // so the browser only holds the cards the shopper has asked for.
     let merged = false;
+    let queue = []; // merged cards not on the page yet
+    let moreBtn = null;
+    const showMore = () => {
+      const ul = grid();
+      if (!ul) return;
+      const step = parseInt(ul.dataset.step || '24', 10) || 24;
+      queue.splice(0, step).forEach((li) => ul.appendChild(li));
+      if (moreBtn) moreBtn.hidden = queue.length === 0;
+    };
+    const flushQueue = () => {
+      const ul = grid();
+      if (!ul) return;
+      queue.forEach((li) => ul.appendChild(li));
+      queue = [];
+      if (moreBtn) moreBtn.hidden = true;
+    };
     const soldOutLast = () => {
       const ul = grid();
       const wrap = pager();
       if (!ul || !wrap || !extra || ul.dataset.soldOutLast !== 'true') return;
       if (parseInt(wrap.dataset.page || '1', 10) !== 1) return;
-      extra.forEach((li) => { if (li.parentNode !== ul) ul.appendChild(li); });
-      const items = [...ul.querySelectorAll(':scope > .grid__item')];
-      items.filter((li) => li.classList.contains('is-soldout')).forEach((li) => ul.appendChild(li));
+      const onPage = [...ul.querySelectorAll(':scope > .grid__item')];
+      const all = onPage.concat(extra.filter((li) => li.parentNode !== ul));
+      const ordered = all.filter((li) => !li.classList.contains('is-soldout'))
+        .concat(all.filter((li) => li.classList.contains('is-soldout')));
+      const keep = onPage.length;
+      ordered.forEach((li, i) => { if (i < keep) ul.appendChild(li); else li.remove(); });
+      queue = ordered.slice(keep);
       wrap.hidden = true;
       merged = true;
+      if (queue.length && !moreBtn) {
+        const box = document.createElement('div');
+        box.className = 'aj-loadmore';
+        box.style.cssText = 'display:flex;justify-content:center;margin:4rem 0 2rem;';
+        moreBtn = document.createElement('button');
+        moreBtn.type = 'button';
+        moreBtn.className = 'button button--secondary';
+        moreBtn.textContent = ul.dataset.loadMore || 'Load more';
+        moreBtn.addEventListener('click', showMore);
+        box.appendChild(moreBtn);
+        ul.insertAdjacentElement('afterend', box);
+      }
+      if (moreBtn) moreBtn.hidden = queue.length === 0;
     };
 
     const apply = (want) => {
@@ -369,7 +406,8 @@
       if (!ul) return;
       const wrap = pager();
       if (merged) {
-        // every page is already in one list
+        // A size filter needs every card; the full list is only rendered then.
+        if (want !== '') flushQueue();
       } else if (want === '') {
         ul.querySelectorAll('[data-aj-extra]').forEach((li) => li.remove());
         if (wrap) wrap.hidden = false;

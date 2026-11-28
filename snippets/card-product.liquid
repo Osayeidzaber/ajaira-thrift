@@ -31,7 +31,8 @@
 {%- if card_product and card_product != empty -%}
   {%- liquid
     assign ratio = 1
-    if card_product.featured_media and media_aspect_ratio == 'portrait'
+    # Cards without a photo keep the portrait shape so buttons line up with their neighbours.
+    if media_aspect_ratio == 'portrait'
       assign ratio = 0.75
     elsif card_product.featured_media and media_aspect_ratio == 'adapt'
       assign ratio = card_product.featured_media.aspect_ratio

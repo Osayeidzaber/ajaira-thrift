@@ -572,6 +572,7 @@
     }
   },
   "vz_facets": {
+    "load_more": "Load more",
     "lead": "Filter —",
     "size": "Size",
     "sort": "Sort",
