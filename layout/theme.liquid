@@ -11,6 +11,18 @@
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width,initial-scale=1">
+    {%- if template.name == 'collection' and collection.default_sort_by != 'created-descending' -%}
+      <script>
+        // Collections open newest first unless the shopper picked a sort.
+        (function () {
+          var u = new URL(location.href);
+          if (!u.searchParams.has('sort_by')) {
+            u.searchParams.set('sort_by', 'created-descending');
+            location.replace(u.toString());
+          }
+        })();
+      </script>
+    {%- endif -%}
     <meta name="theme-color" content="">
     <link rel="canonical" href="{{ canonical_url }}">
 
