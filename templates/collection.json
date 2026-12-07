@@ -52,6 +52,14 @@
             "collection": "formal-pants"
           }
         },
+        "cat-tpants": {
+          "type": "category",
+          "settings": {
+            "collection": "track-pants",
+            "title": "Track Pants",
+            "subtitle": "Sport · Retro"
+          }
+        },
         "cat-vest": {
           "type": "category",
           "settings": {
@@ -73,6 +81,7 @@
         "cat-1",
         "cat-2",
         "cat-3",
+        "cat-tpants",
         "cat-vest",
         "cat-4",
         "cat-fshirt",
