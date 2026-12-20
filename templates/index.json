@@ -101,8 +101,10 @@
     },
     "picks": {
       "type": "product-picks",
+      "disabled": true,
       "settings": {
         "source": "latest",
+        "sold_out_last": true,
         "products": [],
         "collection": "",
         "limit": 8,
@@ -124,14 +126,15 @@
         "show_vendor": false,
         "color_scheme": "",
         "padding_top": 48,
-        "padding_bottom": 48,
-        "sold_out_last": true
-      },
-      "disabled": true
+        "padding_bottom": 48
+      }
     },
     "launch1": {
       "type": "product-launch",
       "settings": {
+        "newest_position": "1",
+        "newest_collection": "vintage-jacket",
+        "newest_title_word": "",
         "product": "vintage-leather-vest",
         "max_images": 5,
         "badge": "New",
@@ -155,15 +158,15 @@
         "line_color": "",
         "media_bg": "",
         "title_size": 44,
-        "text_align": "left",
-        "newest_position": "1",
-        "newest_title_word": "",
-        "newest_collection": "leather-jackets"
+        "text_align": "left"
       }
     },
     "launch2": {
       "type": "product-launch",
       "settings": {
+        "newest_position": "2",
+        "newest_collection": "leather-jackets",
+        "newest_title_word": "",
         "product": "vintage-jacket",
         "max_images": 5,
         "badge": "New",
@@ -187,10 +190,7 @@
         "line_color": "",
         "media_bg": "",
         "title_size": 44,
-        "text_align": "left",
-        "newest_position": "2",
-        "newest_title_word": "",
-        "newest_collection": "leather-jackets"
+        "text_align": "left"
       }
     },
     "faq": {
