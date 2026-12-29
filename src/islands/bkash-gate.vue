@@ -9,7 +9,7 @@ import {
   toProperties,
   type BkashDetails,
 } from '../bkash'
-import { changeLine, getCart } from '../cart'
+import { addToCart, changeLine, getCart } from '../cart'
 
 const props = defineProps<{
   number: string
@@ -148,7 +148,9 @@ function onSubmit(event: SubmitEvent) {
   event.preventDefault()
   event.stopImmediatePropagation()
   if (form.querySelector('[type="submit"][aria-disabled="true"]')) return
-  void gate(event.submitter ?? form.querySelector('[type="submit"]'), (details) => {
+  const button = event.submitter ?? form.querySelector('[type="submit"]')
+  if (form.matches('[data-aj-buynow]')) return void gate(button, (details) => buyNow(form, details))
+  void gate(button, (details) => {
     fillForm(form, details)
     // Hand the submit back to the theme (product-form.js), or to the browser if nothing handles it.
     const resumed = new Event('submit', { bubbles: true, cancelable: true })
@@ -162,6 +164,17 @@ function onSubmit(event: SubmitEvent) {
       passing = false
     }
   })
+}
+
+/** Already in the cart (most pieces are one of a kind)? Then go to checkout without adding a second. */
+async function buyNow(form: HTMLFormElement, details: BkashDetails) {
+  const data = new FormData(form)
+  const id = Number(data.get('id'))
+  const { items } = await getCart()
+  if (!items.some((line) => line.id === id)) {
+    await addToCart(id, Number(data.get('quantity')) || 1, toProperties(details))
+  }
+  await goToCheckout(details)
 }
 
 async function goToCheckout(details: BkashDetails) {
@@ -187,14 +200,7 @@ function onClick(event: MouseEvent) {
 
   const form = buy!.form
   if (!form || form.querySelector('[name="add"]:disabled')) return
-  void gate(buy, (details) => {
-    leaving = true
-    fillForm(form, details)
-    setHidden(form, 'return_to', props.checkoutUrl)
-    HTMLFormElement.prototype.submit.call(form)
-    // Keep a later "Add to cart" (after Back) from carrying the checkout redirect.
-    form.querySelector('input[name="return_to"]')?.remove()
-  })
+  void gate(buy, (details) => buyNow(form, details))
 }
 
 onMounted(() => {

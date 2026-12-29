@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { addToCart, formatMoney } from '../cart'
+import { addToCart, formatMoney, getCart, overStock } from '../cart'
 
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn())
@@ -27,6 +27,25 @@ describe('addToCart', () => {
       json: async () => ({ description: 'sold out' }),
     })
     await expect(addToCart(42)).rejects.toThrow('sold out')
+  })
+})
+
+describe('stock cap', () => {
+  const line = (key: string, id: number, quantity: number) => ({ key, id, quantity, title: '', final_line_price: 0, url: '' })
+
+  it('counts stock across lines of the same item, and skips untracked and sold-out ones', () => {
+    const items = [line('a', 1, 1), line('b', 1, 1), line('c', 2, 3), line('d', 3, 5), line('e', 4, 2)]
+    expect(overStock(items, { 1: 1, 2: 2, 3: null, 4: 0 }).map(([l, keep]) => [l.key, keep])).toEqual([['b', 0], ['c', 2]])
+  })
+
+  it('repairs a doubled one-off item when the cart is read', async () => {
+    const fixed = { item_count: 1, items: [line('a', 1, 1)] }
+    ;(fetch as any)
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ item_count: 2, items: [line('a', 1, 2)] }) })
+      .mockResolvedValueOnce({ text: async () => '<div><script type="application/json">{"1": 1}</script></div>' })
+      .mockResolvedValueOnce({ ok: true, json: async () => fixed })
+    expect(await getCart()).toEqual(fixed)
+    expect(JSON.parse((fetch as any).mock.calls[2][1].body)).toMatchObject({ id: 'a', quantity: 1 })
   })
 })
 

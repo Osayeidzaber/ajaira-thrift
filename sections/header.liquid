@@ -95,18 +95,45 @@
     }
   }
 
-  {%- if section.settings.transparent_header -%}
-    .section-header .header-wrapper {
-      background: transparent !important;
-      border-bottom: none !important;
+  /* Keep the menu on one line beside the centred logo on laptops. */
+  @media screen and (min-width: 990px) and (max-width: 1399px) {
+    .header--middle-center .list-menu--inline {
+      flex-wrap: nowrap;
     }
+    .header--middle-center .header__inline-menu .header__menu-item {
+      padding-left: 0.8rem;
+      padding-right: 0.8rem;
+      font-size: clamp(14px, 1.35vw, 18px);
+      white-space: nowrap;
+    }
+    .header--middle-center .header__inline-menu summary.header__menu-item {
+      padding-right: 2.4rem;
+    }
+  }
+
+  {%- if section.settings.transparent_header -%}
+    {%- if request.page_type == 'index' -%}
+      .section-header .header-wrapper {
+        background: transparent !important;
+        border-bottom: none !important;
+      }
+      .section-header .header {
+        position: absolute !important;
+        z-index: 100;
+        top: 0;
+        left: 0;
+        transition: background-color 0.2s ease, transform 0.2s ease;
+      }
+      /* Solid once the page scrolls under it. The wrapper has no height here, so hiding moves the bar itself. */
+      .section-header.shopify-section-header-sticky .header {
+        background-color: rgb(var(--color-background));
+      }
+      .section-header.shopify-section-header-hidden:not(.menu-open) .header {
+        transform: translateY(-100%);
+      }
+    {%- endif -%}
     .section-header .header {
-      background-color: transparent !important;
-      position: absolute !important;
       width: 100%;
-      z-index: 100;
-      top: 0;
-      left: 0;
       max-width: 100%;
       padding-left: 2rem;
       padding-right: 2rem;
@@ -478,7 +505,7 @@
       "type": "checkbox",
       "id": "transparent_header",
       "label": "Transparent overlay header",
-      "info": "Makes the header transparent and overlays it on the first section (hero).",
+      "info": "Home page only: overlays the header on the hero image. It turns solid when the page scrolls. Other pages always have a solid header.",
       "default": true
     },
     {

@@ -1,4 +1,4 @@
-import type { CartState } from './types'
+import type { CartLine, CartState } from './types'
 
 async function json(res: Response) {
   if (!res.ok) {
@@ -9,21 +9,60 @@ async function json(res: Response) {
 }
 
 export async function getCart(): Promise<CartState> {
-  return json(await fetch('/cart.js'))
+  return capToStock(await json(await fetch('/cart.js')))
 }
 
-export async function addToCart(id: number, quantity = 1): Promise<CartState> {
+/** Lines holding more than is in stock, with the quantity each may keep. */
+export function overStock(items: CartLine[], stock: Record<string, number | null>): [CartLine, number][] {
+  const left = { ...stock }
+  return items.flatMap((line): [CartLine, number][] => {
+    const available = left[line.id]
+    // 0 or less means sold out since it was added: checkout explains that itself.
+    if (available == null || stock[line.id]! <= 0) return []
+    const keep = Math.min(line.quantity, available)
+    left[line.id] = available - keep
+    return keep < line.quantity ? [[line, keep]] : []
+  })
+}
+
+/** Shopify lets a cart exceed stock, then offers no delivery at checkout, so the order cannot be placed. */
+async function capToStock(cart: CartState): Promise<CartState> {
+  const ids = cart.items.map((line) => line.id)
+  if (new Set(ids).size === ids.length && cart.items.every((line) => line.quantity === 1)) return cart
+  try {
+    const html = await (await fetch('/cart?section_id=cart-stock')).text()
+    const stock = JSON.parse(html.slice(html.indexOf('{'), html.lastIndexOf('}') + 1))
+    for (const [line, keep] of overStock(cart.items, stock)) cart = await changeCart(line.key, keep)
+  } catch (error) {
+    console.error(error)
+  }
+  return cart
+}
+
+export async function addToCart(
+  id: number,
+  quantity = 1,
+  properties?: Record<string, string>,
+): Promise<CartState> {
   await json(
     await fetch('/cart/add.js', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, quantity }),
+      body: JSON.stringify({ id, quantity, properties }),
     }),
   )
   return getCart()
 }
 
 export async function changeLine(
+  key: string,
+  quantity: number,
+  properties?: Record<string, string>,
+): Promise<CartState> {
+  return capToStock(await changeCart(key, quantity, properties))
+}
+
+async function changeCart(
   key: string,
   quantity: number,
   properties?: Record<string, string>,
