@@ -197,7 +197,7 @@ onUnmounted(() => {
                   :disabled="busy"
                   @click="setQuantity(line, 0)"
                 >
-                  {{ strings.remove }}
+                  {{ label(strings.remove, '').trim() }}
                 </button>
               </div>
             </div>

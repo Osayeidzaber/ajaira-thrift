@@ -1646,6 +1646,13 @@
       },
       {
         "type": "text",
+        "id": "bkash_fee_sub",
+        "label": "Delivery charge sub Dhaka",
+        "default": "Tk 100",
+        "info": "Shown as written. Leave empty to hide."
+      },
+      {
+        "type": "text",
         "id": "bkash_fee_outside",
         "label": "Delivery charge outside Dhaka",
         "default": "Tk 120",

@@ -351,7 +351,7 @@
           "iconCart": {{ 'icon-cart.svg' | inline_asset_content | json }},
           "iconCartEmpty": {{ 'icon-cart-empty.svg' | inline_asset_content | json }},
           "cartUrl": {{ routes.cart_url | json }},
-          "checkoutUrl": {{ routes.checkout_url | json }},
+          "checkoutUrl": {{ routes.root_url | append: '/checkout' | replace: '//', '/' | json }},
           "continueUrl": {{ routes.all_products_collection_url | json }}
         }
       {%- endcapture -%}
@@ -365,6 +365,7 @@
           "number": {{ settings.bkash_number | strip | json }},
           "numberType": {{ settings.bkash_number_type | json }},
           "feeInside": {{ settings.bkash_fee_inside | strip | json }},
+          "feeSub": {{ settings.bkash_fee_sub | strip | json }},
           "feeOutside": {{ settings.bkash_fee_outside | strip | json }},
           "heading": {{ settings.bkash_heading | json }},
           "instructions": {{ settings.bkash_instructions | json }},
@@ -372,6 +373,7 @@
           "strings": {
             "close": {{ 'accessibility.close' | t | json }},
             "feeInside": {{ 'bkash.fee_inside' | t | json }},
+            "feeSub": {{ 'bkash.fee_sub' | t | json }},
             "feeOutside": {{ 'bkash.fee_outside' | t | json }},
             "copy": {{ 'bkash.copy' | t | json }},
             "copied": {{ 'bkash.copied' | t | json }},

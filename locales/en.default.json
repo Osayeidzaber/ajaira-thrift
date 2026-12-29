@@ -116,6 +116,7 @@
   },
   "bkash": {
     "fee_inside": "Delivery inside Dhaka",
+    "fee_sub": "Delivery sub Dhaka",
     "fee_outside": "Delivery outside Dhaka",
     "copy": "Copy number",
     "copied": "Copied",

@@ -15,12 +15,13 @@ const props = defineProps<{
   number: string
   numberType: string
   feeInside: string
+  feeSub: string
   feeOutside: string
   heading: string
   instructions: string
   checkoutUrl: string
   strings: Record<
-    | 'close' | 'feeInside' | 'feeOutside' | 'copy' | 'copied' | 'phone' | 'phoneHint' | 'phoneError' | 'ownNumberError'
+    | 'close' | 'feeInside' | 'feeSub' | 'feeOutside' | 'copy' | 'copied' | 'phone' | 'phoneHint' | 'phoneError' | 'ownNumberError'
     | 'trxId' | 'trxIdHint' | 'trxIdError' | 'confirm' | 'saving' | 'error',
     string
   >
@@ -234,6 +235,10 @@ onUnmounted(() => {
           <div v-if="feeInside" class="bk-row">
             <dt>{{ strings.feeInside }}</dt>
             <dd>{{ feeInside }}</dd>
+          </div>
+          <div v-if="feeSub" class="bk-row">
+            <dt>{{ strings.feeSub }}</dt>
+            <dd>{{ feeSub }}</dd>
           </div>
           <div v-if="feeOutside" class="bk-row">
             <dt>{{ strings.feeOutside }}</dt>
@@ -563,7 +568,7 @@ onUnmounted(() => {
     margin-bottom: 14px;
   }
   .bk-row {
-    padding: 11px 0;
+    padding: 8px 0;
   }
   .bk-copy {
     margin-bottom: 8px;
