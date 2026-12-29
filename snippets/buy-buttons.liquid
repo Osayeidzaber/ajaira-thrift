@@ -94,7 +94,18 @@
             {%- render 'loading-spinner' -%}
           </button>
           {%- if show_dynamic_checkout -%}
-            {{ form | payment_button }}
+            {%- if settings.bkash_number != blank -%}
+              {%- comment -%} Shopify's own button goes straight to checkout and would skip the bKash popup. {%- endcomment -%}
+              <button
+                type="button"
+                class="button button--full-width button--primary shopify-payment-button__button shopify-payment-button__button--unbranded"
+                data-bkash-buy
+              >
+                {{ 'products.product.buy_now' | t }}
+              </button>
+            {%- else -%}
+              {{ form | payment_button }}
+            {%- endif -%}
           {%- endif -%}
         </div>
       {%- endform -%}

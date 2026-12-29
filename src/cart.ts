@@ -23,12 +23,16 @@ export async function addToCart(id: number, quantity = 1): Promise<CartState> {
   return getCart()
 }
 
-export async function changeLine(key: string, quantity: number): Promise<CartState> {
+export async function changeLine(
+  key: string,
+  quantity: number,
+  properties?: Record<string, string>,
+): Promise<CartState> {
   return json(
     await fetch('/cart/change.js', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: key, quantity }),
+      body: JSON.stringify({ id: key, quantity, properties }),
     }),
   )
 }

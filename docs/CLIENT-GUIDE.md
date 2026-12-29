@@ -11,6 +11,7 @@ Everything on the storefront is changed in **Shopify admin**. You never need to 
 | Colours (whole site) | Theme settings → Colors (colour schemes) and **Ajaira design tokens** |
 | Smooth scrolling, back-to-top button, image fade-in | Theme settings → **Ajaira behaviour** |
 | Buttons, cards, corners, shadows | Theme settings → Buttons / Product cards / … |
+| bKash prepayment popup (number, delivery charges, text) | Theme settings → **bKash prepayment**. Leave the number empty to switch it off. Match every transaction ID in your bKash app before shipping: the popup checks the format, not the payment. |
 | Social links (footer icons) | Theme settings → Social media |
 | Homepage hero image, button, height, text position | Customize → Home page → **veyroze banner** |
 | Products shown on the homepage | Customize → Home page → **Product picks** (switch it on with the eye icon; pick products by hand or from a collection) |

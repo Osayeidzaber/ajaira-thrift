@@ -59,3 +59,8 @@ a.aj-buynow__btn { margin-top: 12px; }
 
 /* Product photos always fill their frame: no black bars, never stretched */
 .card__media .media img, .card .media > img, .product-card-wrapper .media img { object-fit: cover; object-position: center; }
+
+/* bKash "Buy it now" follows the sold-out state of "Add to cart". */
+.product-form__submit[disabled] ~ [data-bkash-buy] { opacity: 0.45; pointer-events: none; }
+/* Tap feedback while the bKash step reads the cart. */
+:is(button, .checkout)[aria-busy="true"] { opacity: 0.6; cursor: progress; }

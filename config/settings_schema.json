@@ -1615,6 +1615,57 @@
     ]
   },
   {
+    "name": "bKash prepayment",
+    "settings": [
+      {
+        "type": "paragraph",
+        "content": "Customers must enter their bKash number and transaction ID before anything goes in the cart. Both appear under the product on the order. The popup only checks the format: match every transaction ID in your bKash app before you ship."
+      },
+      {
+        "type": "text",
+        "id": "bkash_number",
+        "label": "Your bKash number",
+        "info": "Leave empty to switch the popup off."
+      },
+      {
+        "type": "select",
+        "id": "bkash_number_type",
+        "label": "How customers pay this number",
+        "options": [
+          { "value": "Send Money to", "label": "Send Money (personal)" },
+          { "value": "Payment to", "label": "Payment (merchant)" }
+        ],
+        "default": "Send Money to"
+      },
+      {
+        "type": "text",
+        "id": "bkash_fee_inside",
+        "label": "Delivery charge inside Dhaka",
+        "default": "Tk 80",
+        "info": "Shown as written. Leave empty to hide."
+      },
+      {
+        "type": "text",
+        "id": "bkash_fee_outside",
+        "label": "Delivery charge outside Dhaka",
+        "default": "Tk 120",
+        "info": "Shown as written. Leave empty to hide."
+      },
+      {
+        "type": "text",
+        "id": "bkash_heading",
+        "label": "Heading",
+        "default": "Confirm with bKash"
+      },
+      {
+        "type": "textarea",
+        "id": "bkash_instructions",
+        "label": "Instructions",
+        "default": "Pay your delivery charge with bKash, then fill in the two details below."
+      }
+    ]
+  },
+  {
     "name": "t:settings_schema.cart.name",
     "settings": [
       {

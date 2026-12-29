@@ -358,6 +358,39 @@
       <script type="application/json" data-island-props="cart-drawer">{{ cart_drawer_props }}</script>
     {%- endif -%}
 
+    {%- if settings.bkash_number != blank -%}
+      <div data-island="bkash-gate" data-island-id="bkash-gate"></div>
+      {%- capture bkash_props -%}
+        {
+          "number": {{ settings.bkash_number | strip | json }},
+          "numberType": {{ settings.bkash_number_type | json }},
+          "feeInside": {{ settings.bkash_fee_inside | strip | json }},
+          "feeOutside": {{ settings.bkash_fee_outside | strip | json }},
+          "heading": {{ settings.bkash_heading | json }},
+          "instructions": {{ settings.bkash_instructions | json }},
+          "checkoutUrl": {{ routes.root_url | append: '/checkout' | replace: '//', '/' | json }},
+          "strings": {
+            "close": {{ 'accessibility.close' | t | json }},
+            "feeInside": {{ 'bkash.fee_inside' | t | json }},
+            "feeOutside": {{ 'bkash.fee_outside' | t | json }},
+            "copy": {{ 'bkash.copy' | t | json }},
+            "copied": {{ 'bkash.copied' | t | json }},
+            "phone": {{ 'bkash.phone' | t | json }},
+            "phoneHint": {{ 'bkash.phone_hint' | t | json }},
+            "phoneError": {{ 'bkash.phone_error' | t | json }},
+            "ownNumberError": {{ 'bkash.own_number_error' | t | json }},
+            "trxId": {{ 'bkash.trx_id' | t | json }},
+            "trxIdHint": {{ 'bkash.trx_id_hint' | t | json }},
+            "trxIdError": {{ 'bkash.trx_id_error' | t | json }},
+            "confirm": {{ 'bkash.confirm' | t | json }},
+            "saving": {{ 'bkash.saving' | t | json }},
+            "error": {{ 'bkash.error' | t | json }}
+          }
+        }
+      {%- endcapture -%}
+      <script type="application/json" data-island-props="bkash-gate">{{ bkash_props }}</script>
+    {%- endif -%}
+
     {% sections 'header-group' %}
 
     <main id="MainContent" class="content-for-layout focus-none" role="main" tabindex="-1">

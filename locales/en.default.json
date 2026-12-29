@@ -114,6 +114,22 @@
     "product_title": "Example product title",
     "collection_title": "Your collection's name"
   },
+  "bkash": {
+    "fee_inside": "Delivery inside Dhaka",
+    "fee_outside": "Delivery outside Dhaka",
+    "copy": "Copy number",
+    "copied": "Copied",
+    "phone": "Number you sent from",
+    "phone_hint": "11 digits, starting with 01",
+    "phone_error": "Enter a valid 11-digit number, like 01712345678",
+    "own_number_error": "This is our number. Enter the one you sent from",
+    "trx_id": "Transaction ID",
+    "trx_id_hint": "10 letters and numbers, from the bKash message",
+    "trx_id_error": "Enter the 10-character TrxID exactly as bKash shows it",
+    "confirm": "Confirm and continue",
+    "saving": "Saving…",
+    "error": "That didn't go through. Check your connection and try again."
+  },
   "products": {
     "thrift": {
       "model": "Model",

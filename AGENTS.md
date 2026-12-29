@@ -66,10 +66,11 @@ build again. Never hand-edit those two files.
 component from `src/islands/index.ts` and mounts it. To add an island:
 create `src/islands/name.vue`, register it in `index.ts`, then `npm run build`.
 Islands must be props-driven (no fetched/hard-coded catalog data), except
-`cart-drawer`, which talks to the Cart AJAX API through `src/cart.ts`.
+`cart-drawer` and
+`bkash-gate`, which talk to the Cart AJAX API through `src/cart.ts`.
 
 Current islands: `carousel`, `gallery`, `product-gallery`, `condition-scale`,
-`cart-drawer`.
+`cart-drawer`, `bkash-gate`.
 
 ## Page map (veyroze → ours)
 

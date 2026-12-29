@@ -14,6 +14,7 @@ export interface CartLine {
   id: number
   title: string
   quantity: number
+  properties?: Record<string, string> | null
   final_line_price: number
   original_line_price?: number
   line_level_discount_allocations?: { amount: number; discount_application: { title: string } }[]
