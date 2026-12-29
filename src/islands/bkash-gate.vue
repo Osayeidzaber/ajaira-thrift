@@ -1,13 +1,17 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import {
+  clearDraft,
   isValidPhone,
   isValidTrxId,
   lineDetails,
+  loadDraft,
   normalisePhone,
   normaliseTrxId,
+  saveDraft,
   toProperties,
   type BkashDetails,
+  type PendingAction,
 } from '../bkash'
 import { addToCart, changeLine, getCart } from '../cart'
 
@@ -39,6 +43,7 @@ const busy = ref(false)
 const failure = ref('')
 const copied = ref(false)
 let proceed: Proceed | null = null
+let action: PendingAction | null = null
 let checking = false
 let passing = false
 let leaving = false // on the way to checkout: stay busy until the page changes
@@ -59,7 +64,7 @@ function tidy(field: Field) {
 }
 
 /** Details are taken once per cart, and only ever read from the cart, so a paid order's ID is not reused. */
-async function gate(trigger: Element | null, next: Proceed) {
+async function gate(trigger: Element | null, pending: PendingAction, next: Proceed) {
   if (checking || leaving) return
   checking = true
   trigger?.setAttribute('aria-busy', 'true')
@@ -76,14 +81,50 @@ async function gate(trigger: Element | null, next: Proceed) {
     } else {
       failure.value = ''
     }
-    proceed = next
-    touched.phone = touched.trxId = false
-    dialog.value?.showModal()
-    document.documentElement.style.overflow = 'hidden'
+    open(pending, next)
   } finally {
     checking = false
     if (!leaving) trigger?.removeAttribute('aria-busy')
   }
+}
+
+function open(pending: PendingAction, next: Proceed) {
+  action = pending
+  proceed = next
+  touched.phone = touched.trxId = false
+  dialog.value?.showModal()
+  document.documentElement.style.overflow = 'hidden'
+  remember()
+}
+
+function remember() {
+  saveDraft({ ...values, action, path: location.pathname })
+}
+
+/** Phones often reload the page while the shopper is in the bKash app: carry on where they were. */
+function restore() {
+  const draft = loadDraft()
+  if (!draft) return
+  values.phone = draft.phone
+  values.trxId = draft.trxId
+  if (draft.action && draft.path === location.pathname) open(draft.action, resume(draft.action))
+}
+
+function resume(pending: PendingAction): Proceed {
+  if (pending.kind === 'checkout') return goToCheckout
+  if (pending.kind === 'buy') return (details) => buyNow(pending.id, pending.quantity, details)
+  return async (details) => {
+    await addToCart(pending.id, pending.quantity, toProperties(details))
+    const drawer = document.querySelector('cart-drawer') as (HTMLElement & { renderContents?: () => void }) | null
+    if (drawer?.renderContents) return drawer.renderContents()
+    leaving = true
+    location.assign('/cart')
+  }
+}
+
+function itemIn(form: HTMLFormElement) {
+  const data = new FormData(form)
+  return { id: Number(data.get('id')), quantity: Number(data.get('quantity')) || 1 }
 }
 
 async function confirm() {
@@ -95,6 +136,8 @@ async function confirm() {
   failure.value = ''
   try {
     await proceed({ phone: normalisePhone(values.phone), trxId: normaliseTrxId(values.trxId) })
+    clearDraft()
+    values.trxId = ''
     if (!leaving) dialog.value?.close()
   } catch {
     failure.value = props.strings.error
@@ -114,7 +157,10 @@ function onPageShow(event: PageTransitionEvent) {
 
 function onClose() {
   document.documentElement.style.overflow = ''
-  proceed = null
+  proceed = action = null
+  // Closed before paying is confirmed: keep what was typed, but do not reopen by itself.
+  if (values.phone || values.trxId) remember()
+  else clearDraft()
 }
 
 async function copyNumber() {
@@ -149,8 +195,11 @@ function onSubmit(event: SubmitEvent) {
   event.stopImmediatePropagation()
   if (form.querySelector('[type="submit"][aria-disabled="true"]')) return
   const button = event.submitter ?? form.querySelector('[type="submit"]')
-  if (form.matches('[data-aj-buynow]')) return void gate(button, (details) => buyNow(form, details))
-  void gate(button, (details) => {
+  const item = itemIn(form)
+  if (form.matches('[data-aj-buynow]')) {
+    return void gate(button, { kind: 'buy', ...item }, (details) => buyNow(item.id, item.quantity, details))
+  }
+  void gate(button, { kind: 'add', ...item }, (details) => {
     fillForm(form, details)
     // Hand the submit back to the theme (product-form.js), or to the browser if nothing handles it.
     const resumed = new Event('submit', { bubbles: true, cancelable: true })
@@ -167,12 +216,10 @@ function onSubmit(event: SubmitEvent) {
 }
 
 /** Already in the cart (most pieces are one of a kind)? Then go to checkout without adding a second. */
-async function buyNow(form: HTMLFormElement, details: BkashDetails) {
-  const data = new FormData(form)
-  const id = Number(data.get('id'))
+async function buyNow(id: number, quantity: number, details: BkashDetails) {
   const { items } = await getCart()
   if (!items.some((line) => line.id === id)) {
-    await addToCart(id, Number(data.get('quantity')) || 1, toProperties(details))
+    await addToCart(id, quantity, toProperties(details))
   }
   await goToCheckout(details)
 }
@@ -196,14 +243,18 @@ function onClick(event: MouseEvent) {
   if (!buy && !checkout) return
   event.preventDefault()
   event.stopImmediatePropagation()
-  if (checkout) return void gate(checkout, goToCheckout)
+  if (checkout) return void gate(checkout, { kind: 'checkout' }, goToCheckout)
 
   const form = buy!.form
   if (!form || form.querySelector('[name="add"]:disabled')) return
-  void gate(buy, (details) => buyNow(form, details))
+  const item = itemIn(form)
+  void gate(buy, { kind: 'buy', ...item }, (details) => buyNow(item.id, item.quantity, details))
 }
 
+watch(values, () => action && remember())
+
 onMounted(() => {
+  restore()
   window.addEventListener('submit', onSubmit, true)
   window.addEventListener('click', onClick, true)
   window.addEventListener('pageshow', onPageShow)
@@ -223,7 +274,6 @@ onUnmounted(() => {
     data-lenis-prevent
     @close="onClose"
     @cancel="busy && $event.preventDefault()"
-    @click.self="!busy && dialog?.close()"
   >
     <form class="bk-panel" novalidate @submit.prevent="confirm">
       <header class="bk-head">

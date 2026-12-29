@@ -41,3 +41,45 @@ export function lineDetails(line: CartLine): BkashDetails | null {
 export function toProperties(details: BkashDetails): Record<string, string> {
   return { [PHONE_KEY]: details.phone, [TRX_KEY]: details.trxId }
 }
+
+/** What the shopper was doing when the popup opened, so it can continue after a page reload. */
+export type PendingAction =
+  | { kind: 'add' | 'buy'; id: number; quantity: number }
+  | { kind: 'checkout' }
+
+export interface Draft extends BkashDetails {
+  /** Set while the popup is open; null once the shopper closes it. */
+  action: PendingAction | null
+  path: string
+}
+
+const DRAFT_KEY = 'bkash-draft'
+const DRAFT_MS = 60 * 60 * 1000
+
+// localStorage, not sessionStorage: in-app browsers can lose the session while the bKash app is open.
+export function saveDraft(draft: Draft) {
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...draft, at: Date.now() }))
+  } catch {
+    // Storage blocked: the popup still works, it just cannot survive a reload.
+  }
+}
+
+export function loadDraft(): Draft | null {
+  try {
+    const draft = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null')
+    if (draft && Date.now() - draft.at < DRAFT_MS) return draft
+    localStorage.removeItem(DRAFT_KEY)
+  } catch {
+    // Blocked or corrupt: start fresh.
+  }
+  return null
+}
+
+export function clearDraft() {
+  try {
+    localStorage.removeItem(DRAFT_KEY)
+  } catch {
+    // Nothing was saved.
+  }
+}
