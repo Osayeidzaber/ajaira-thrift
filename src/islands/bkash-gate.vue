@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import {
   clearDraft,
   isValidPhone,
@@ -13,7 +13,7 @@ import {
   type BkashDetails,
   type PendingAction,
 } from '../bkash'
-import { addToCart, changeLine, getCart } from '../cart'
+import { addToCart, changeLine, dropSoldOut, getCart, SoldOutError } from '../cart'
 
 const props = defineProps<{
   number: string
@@ -26,13 +26,12 @@ const props = defineProps<{
   checkoutUrl: string
   strings: Record<
     | 'close' | 'feeInside' | 'feeSub' | 'feeOutside' | 'copy' | 'copied' | 'phone' | 'phoneHint' | 'phoneError' | 'ownNumberError'
-    | 'trxId' | 'trxIdHint' | 'trxIdError' | 'confirm' | 'saving' | 'error',
+    | 'trxId' | 'trxIdHint' | 'trxIdError' | 'confirm' | 'saving' | 'error' | 'soldOut',
     string
   >
 }>()
 
 type Field = 'phone' | 'trxId'
-type Proceed = (details: BkashDetails) => void | Promise<void>
 
 const dialog = ref<HTMLDialogElement | null>(null)
 const phoneInput = ref<HTMLInputElement | null>(null)
@@ -42,10 +41,8 @@ const touched = reactive({ phone: false, trxId: false })
 const busy = ref(false)
 const failure = ref('')
 const copied = ref(false)
-let proceed: Proceed | null = null
 let action: PendingAction | null = null
 let checking = false
-let passing = false
 let leaving = false // on the way to checkout: stay busy until the page changes
 
 const merchantNumber = normalisePhone(props.number)
@@ -64,7 +61,7 @@ function tidy(field: Field) {
 }
 
 /** Details are taken once per cart, and only ever read from the cart, so a paid order's ID is not reused. */
-async function gate(trigger: Element | null, pending: PendingAction, next: Proceed) {
+async function gate(trigger: Element | null, pending: PendingAction) {
   if (checking || leaving) return
   checking = true
   trigger?.setAttribute('aria-busy', 'true')
@@ -73,24 +70,31 @@ async function gate(trigger: Element | null, pending: PendingAction, next: Proce
     const known = cart?.items.map(lineDetails).find(Boolean)
     if (known) {
       try {
-        await next(known)
+        await run(pending, known)
         return
-      } catch {
-        failure.value = props.strings.error
+      } catch (error) {
+        // The cart may have just lost the line that held these.
+        Object.assign(values, known)
+        failure.value = explain(error)
       }
     } else {
       failure.value = ''
     }
-    open(pending, next)
+    open(pending)
   } finally {
     checking = false
     if (!leaving) trigger?.removeAttribute('aria-busy')
   }
 }
 
-function open(pending: PendingAction, next: Proceed) {
+function explain(error: unknown): string {
+  if (!(error instanceof SoldOutError)) return props.strings.error
+  window.publish?.(PUB_SUB_EVENTS.cartUpdate, { source: 'bkash-gate' })
+  return props.strings.soldOut.replace('[title]', error.message)
+}
+
+function open(pending: PendingAction) {
   action = pending
-  proceed = next
   touched.phone = touched.trxId = false
   dialog.value?.showModal()
   document.documentElement.style.overflow = 'hidden'
@@ -107,19 +111,17 @@ function restore() {
   if (!draft) return
   values.phone = draft.phone
   values.trxId = draft.trxId
-  if (draft.action && draft.path === location.pathname) open(draft.action, resume(draft.action))
+  if (draft.action && draft.path === location.pathname) open(draft.action)
 }
 
-function resume(pending: PendingAction): Proceed {
-  if (pending.kind === 'checkout') return goToCheckout
-  if (pending.kind === 'buy') return (details) => buyNow(pending.id, pending.quantity, details)
-  return async (details) => {
-    await addToCart(pending.id, pending.quantity, toProperties(details))
-    const drawer = document.querySelector('cart-drawer') as (HTMLElement & { renderContents?: () => void }) | null
-    if (drawer?.renderContents) return drawer.renderContents()
-    leaving = true
-    location.assign('/cart')
-  }
+async function run(pending: PendingAction, details: BkashDetails) {
+  if (pending.kind === 'checkout') return goToCheckout(details)
+  if (pending.kind === 'buy') return buyNow(pending.id, pending.quantity, details)
+  await addToCart(pending.id, pending.quantity, toProperties(details))
+  const drawer = document.querySelector('cart-drawer') as (HTMLElement & { renderContents?: () => void }) | null
+  if (drawer?.renderContents) return drawer.renderContents()
+  leaving = true
+  location.assign('/cart')
 }
 
 function itemIn(form: HTMLFormElement) {
@@ -131,17 +133,16 @@ async function confirm() {
   touched.phone = touched.trxId = true
   if (errorFor('phone')) return phoneInput.value?.focus()
   if (errorFor('trxId')) return trxInput.value?.focus()
-  if (busy.value || !proceed) return
+  if (busy.value || !action) return
   busy.value = true
   failure.value = ''
   try {
-    await proceed({ phone: normalisePhone(values.phone), trxId: normaliseTrxId(values.trxId) })
+    await run(action, { phone: normalisePhone(values.phone), trxId: normaliseTrxId(values.trxId) })
     clearDraft()
     values.trxId = ''
     if (!leaving) dialog.value?.close()
-  } catch {
-    failure.value = props.strings.error
-    await nextTick()
+  } catch (error) {
+    failure.value = explain(error)
   } finally {
     if (!leaving) busy.value = false
   }
@@ -157,7 +158,7 @@ function onPageShow(event: PageTransitionEvent) {
 
 function onClose() {
   document.documentElement.style.overflow = ''
-  proceed = action = null
+  action = null
   // Closed before paying is confirmed: keep what was typed, but do not reopen by itself.
   if (values.phone || values.trxId) remember()
   else clearDraft()
@@ -173,46 +174,14 @@ async function copyNumber() {
   }
 }
 
-function setHidden(form: HTMLFormElement, name: string, value: string) {
-  let input = form.querySelector<HTMLInputElement>(`input[type="hidden"][name="${name}"]`)
-  if (!input) {
-    input = document.createElement('input')
-    input.type = 'hidden'
-    input.name = name
-    form.append(input)
-  }
-  input.value = value
-}
-
-function fillForm(form: HTMLFormElement, details: BkashDetails) {
-  for (const [key, value] of Object.entries(toProperties(details))) setHidden(form, `properties[${key}]`, value)
-}
-
 function onSubmit(event: SubmitEvent) {
   const form = event.target as HTMLFormElement
-  if (passing || !/\/cart\/add(\.js)?$/.test(new URL(form.action, location.href).pathname)) return
+  if (!/\/cart\/add(\.js)?$/.test(new URL(form.action, location.href).pathname)) return
   event.preventDefault()
   event.stopImmediatePropagation()
   if (form.querySelector('[type="submit"][aria-disabled="true"]')) return
   const button = event.submitter ?? form.querySelector('[type="submit"]')
-  const item = itemIn(form)
-  if (form.matches('[data-aj-buynow]')) {
-    return void gate(button, { kind: 'buy', ...item }, (details) => buyNow(item.id, item.quantity, details))
-  }
-  void gate(button, { kind: 'add', ...item }, (details) => {
-    fillForm(form, details)
-    // Hand the submit back to the theme (product-form.js), or to the browser if nothing handles it.
-    const resumed = new Event('submit', { bubbles: true, cancelable: true })
-    passing = true
-    try {
-      if (form.dispatchEvent(resumed)) {
-        leaving = true
-        HTMLFormElement.prototype.submit.call(form)
-      }
-    } finally {
-      passing = false
-    }
-  })
+  void gate(button, { kind: form.matches('[data-aj-buynow]') ? 'buy' : 'add', ...itemIn(form) })
 }
 
 /** Already in the cart (most pieces are one of a kind)? Then go to checkout without adding a second. */
@@ -227,6 +196,7 @@ async function buyNow(id: number, quantity: number, details: BkashDetails) {
 async function goToCheckout(details: BkashDetails) {
   // Lines added before the popup existed, or by a form it does not cover.
   const { items } = await getCart()
+  await dropSoldOut(items)
   for (const line of items) {
     if (!lineDetails(line)) {
       await changeLine(line.key, line.quantity, { ...line.properties, ...toProperties(details) })
@@ -243,12 +213,11 @@ function onClick(event: MouseEvent) {
   if (!buy && !checkout) return
   event.preventDefault()
   event.stopImmediatePropagation()
-  if (checkout) return void gate(checkout, { kind: 'checkout' }, goToCheckout)
+  if (checkout) return void gate(checkout, { kind: 'checkout' })
 
   const form = buy!.form
   if (!form || form.querySelector('[name="add"]:disabled')) return
-  const item = itemIn(form)
-  void gate(buy, { kind: 'buy', ...item }, (details) => buyNow(item.id, item.quantity, details))
+  void gate(buy, { kind: 'buy', ...itemIn(form) })
 }
 
 watch(values, () => action && remember())

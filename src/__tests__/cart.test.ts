@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { addToCart, formatMoney, getCart, overStock } from '../cart'
+import { addToCart, dropSoldOut, formatMoney, getCart, overStock, SoldOutError } from '../cart'
 
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn())
@@ -36,6 +36,20 @@ describe('stock cap', () => {
   it('counts stock across lines of the same item, and skips untracked and sold-out ones', () => {
     const items = [line('a', 1, 1), line('b', 1, 1), line('c', 2, 3), line('d', 3, 5), line('e', 4, 2)]
     expect(overStock(items, { 1: 1, 2: 2, 3: null, 4: 0 }).map(([l, keep]) => [l.key, keep])).toEqual([['b', 0], ['c', 2]])
+  })
+
+  it('takes sold-out items out of the cart and names them', async () => {
+    ;(fetch as any)
+      .mockResolvedValueOnce({ text: async () => '<script>{"1": 0, "2": 1}</script>' })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({}) })
+    const items = [{ ...line('a', 1, 1), title: 'Vest' }, line('b', 2, 1)]
+    await expect(dropSoldOut(items)).rejects.toThrow(new SoldOutError('Vest'))
+    expect(JSON.parse((fetch as any).mock.calls[1][1].body)).toMatchObject({ id: 'a', quantity: 0 })
+  })
+
+  it('does not block a sale when stock cannot be read', async () => {
+    ;(fetch as any).mockRejectedValueOnce(new TypeError('offline'))
+    await expect(dropSoldOut([line('a', 1, 1)])).resolves.toBeUndefined()
   })
 
   it('repairs a doubled one-off item when the cart is read', async () => {

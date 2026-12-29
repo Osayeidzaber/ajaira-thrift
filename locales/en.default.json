@@ -129,7 +129,8 @@
     "trx_id_error": "Enter the 10-character TrxID exactly as bKash shows it",
     "confirm": "Confirm and continue",
     "saving": "Saving…",
-    "error": "That didn't go through. Check your connection and try again."
+    "error": "That didn't go through. Check your connection and try again.",
+    "sold_out": "Sorry, [title] just sold, so it is no longer in your cart. Already paid? Your transaction ID is saved: use it for another piece within the hour, or contact us."
   },
   "products": {
     "thrift": {

@@ -17,7 +17,7 @@ export function overStock(items: CartLine[], stock: Record<string, number | null
   const left = { ...stock }
   return items.flatMap((line): [CartLine, number][] => {
     const available = left[line.id]
-    // 0 or less means sold out since it was added: checkout explains that itself.
+    // Sold out is dropSoldOut's job: the shopper has to be told.
     if (available == null || stock[line.id]! <= 0) return []
     const keep = Math.min(line.quantity, available)
     left[line.id] = available - keep
@@ -25,14 +25,31 @@ export function overStock(items: CartLine[], stock: Record<string, number | null
   })
 }
 
+async function fetchStock(): Promise<Record<string, number | null>> {
+  const html = await (await fetch('/cart?section_id=cart-stock')).text()
+  return JSON.parse(html.slice(html.indexOf('{'), html.lastIndexOf('}') + 1))
+}
+
+export class SoldOutError extends Error {}
+
+/** Shopify accepts sold-out items into the cart, then blocks checkout. Take them out and say which. */
+export async function dropSoldOut(items: CartLine[]) {
+  if (!items.length) return
+  const stock = await fetchStock().catch((error) => {
+    console.error(error) // Unknown stock must not stop a sale.
+    return {} as Record<string, number | null>
+  })
+  const sold = items.filter((line) => (stock[line.id] ?? 1) <= 0)
+  for (const line of sold) await changeCart(line.key, 0)
+  if (sold.length) throw new SoldOutError(sold.map((line) => line.title).join(', '))
+}
+
 /** Shopify lets a cart exceed stock, then offers no delivery at checkout, so the order cannot be placed. */
 async function capToStock(cart: CartState): Promise<CartState> {
   const ids = cart.items.map((line) => line.id)
   if (new Set(ids).size === ids.length && cart.items.every((line) => line.quantity === 1)) return cart
   try {
-    const html = await (await fetch('/cart?section_id=cart-stock')).text()
-    const stock = JSON.parse(html.slice(html.indexOf('{'), html.lastIndexOf('}') + 1))
-    for (const [line, keep] of overStock(cart.items, stock)) cart = await changeCart(line.key, keep)
+    for (const [line, keep] of overStock(cart.items, await fetchStock())) cart = await changeCart(line.key, keep)
   } catch (error) {
     console.error(error)
   }
@@ -51,7 +68,9 @@ export async function addToCart(
       body: JSON.stringify({ id, quantity, properties }),
     }),
   )
-  return getCart()
+  const cart = await getCart()
+  await dropSoldOut(cart.items.filter((line) => line.id === id))
+  return cart
 }
 
 export async function changeLine(
